@@ -31,15 +31,19 @@ st.session_state.setdefault("messages", [])
 def get_history(_):
     return st.session_state.messages
 
-rag_chain = { "context": retriever, "question": RunnablePassthrough(), "history": get_history } | rag_prompt | llm | StrOutputParser()
+rag_chain = {
+    "context": (lambda x: x["question"]) | retriever,
+    "question": lambda x: x["question"],
+    "history": lambda x: x["history"],
+} | rag_prompt | llm | StrOutputParser()
 
 def stream_response(question):
-    for chunk in rag_chain.stream(question):
+    history = st.session_state.messages          # im Hauptthread gelesen
+    for chunk in rag_chain.stream({"question": question, "history": history}):
         yield chunk
-
 st.write("Mini RAG Rösrath")
 
-chat_container = st.container(height=250)
+chat_container = st.container(height=400)
 
 for message in st.session_state.messages:
     chat_container.chat_message(message["role"]).write(message["content"])
